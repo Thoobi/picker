@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Custom Date Picker</title>
+        <style>
+            :root {
+                --primary: #4f46e5;
+                --primary-hover: #4338ca;
+                --bg-color: #ffffff;
+                --border-color: #e5e7eb;
+                --text-main: #111827;
+                --text-muted: #6b7280;
+            }
+
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    sans-serif;
+                background-color: #f3f4f6;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                min-height: 100vh;
+                margin: 0;
+            }
+
+            .picker-widget {
+                background: var(--bg-color);
+                border-radius: 12px;
+                box-shadow:
+                    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+                width: 100%;
+                max-width: 380px;
+                overflow: hidden;
+            }
+
+            .tabs {
+                display: flex;
+                border-bottom: 1px solid var(--border-color);
+            }
+
+            .tab-btn {
+                flex: 1;
+                padding: 16px;
+                background: none;
+                border: none;
+                font-size: 14px;
+                font-weight: 600;
+                color: var(--text-muted);
+                cursor: pointer;
+                transition: all 0.2s;
+            }
+
+            .tab-btn:hover {
+                color: var(--text-main);
+                background-color: #f9fafb;
+            }
+
+            .tab-btn.active {
+                color: var(--primary);
+                border-bottom: 2px solid var(--primary);
+                background-color: #fff;
+            }
+
+            .view-container {
+                padding: 24px;
+                min-height: 120px;
+            }
+
+            .view {
+                display: none;
+                animation: fadeIn 0.3s ease;
+            }
+
+            .view.active {
+                display: block;
+            }
+
+            @keyframes fadeIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(5px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            label {
+                display: block;
+                font-size: 14px;
+                font-weight: 500;
+                margin-bottom: 8px;
+                color: var(--text-main);
+            }
+
+            input[type="week"] {
+                width: 100%;
+                padding: 10px 12px;
+                border: 1px solid var(--border-color);
+                border-radius: 6px;
+                font-size: 16px;
+                box-sizing: border-box;
+                outline: none;
+                transition: border-color 0.2s;
+                cursor: pointer;
+            }
+
+            input[type="week"]:focus {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+            }
+
+            /* --- Custom Calendar UI Styles --- */
+            .calendar-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 16px;
+            }
+
+            .calendar-nav {
+                background: none;
+                border: 1px solid var(--border-color);
+                border-radius: 6px;
+                cursor: pointer;
+                padding: 6px 12px;
+                font-size: 16px;
+                color: var(--text-main);
+            }
+
+            .calendar-nav:hover {
+                background-color: #f3f4f6;
+            }
+
+            .calendar-month-year {
+                font-weight: 600;
+                font-size: 15px;
+                color: var(--text-main);
+            }
+
+            .calendar-grid {
+                display: grid;
+                grid-template-columns: repeat(7, 1fr);
+                gap: 4px;
+                text-align: center;
+            }
+
+            .weekday {
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--text-muted);
+                margin-bottom: 8px;
+            }
+
+            .day-cell {
+                padding: 8px 0;
+                font-size: 14px;
+                color: var(--text-main);
+                border-radius: 6px;
+                cursor: pointer;
+                transition: all 0.2s;
+                user-select: none;
+            }
+
+            .day-cell:not(.empty):hover {
+                background-color: #e0e7ff;
+            }
+
+            .day-cell.selected {
+                background-color: var(--primary);
+                color: white;
+                font-weight: 600;
+            }
+
+            .day-cell.empty {
+                cursor: default;
+            }
+
+            /* Chips */
+            .chip-container {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 16px;
+                max-height: 80px;
+                overflow-y: auto;
+            }
+
+            .date-chip {
+                background-color: #e0e7ff;
+                color: var(--primary);
+                padding: 6px 12px;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 500;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                cursor: pointer;
+            }
+
+            .date-chip:hover {
+                background-color: #c7d2fe;
+            }
+
+            .date-chip::after {
+                content: "×";
+                font-size: 14px;
+                font-weight: bold;
+            }
+
+            .result-box {
+                background-color: #f8fafc;
+                border-top: 1px solid var(--border-color);
+                padding: 16px 24px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+            .result-label {
+                font-size: 13px;
+                color: var(--text-muted);
+                font-weight: 500;
+            }
+
+            .result-value {
+                font-size: 14px;
+                font-weight: 600;
+                color: var(--text-main);
+            }
+        </style>
+    </head>
+    <body>
+        <div class="picker-widget">
+            <!-- Navigation Tabs -->
+            <div class="tabs">
+                <button class="tab-btn active" data-target="week-view">
+                    Select Week
+                </button>
+                <button class="tab-btn" data-target="multi-view">
+                    Multiple Dates
+                </button>
+            </div>
+
+            <div class="view-container">
+                <!-- Week Selection View -->
+                <div id="week-view" class="view active">
+                    <label for="week-input">Choose a week:</label>
+                    <input type="week" id="week-input" />
+                </div>
+
+                <!-- Multiple Dates Custom Calendar View -->
+                <div id="multi-view" class="view">
+                    <div class="calendar-header">
+                        <button id="prev-month" class="calendar-nav">
+                            &lt;
+                        </button>
+                        <div
+                            id="calendar-month-year"
+                            class="calendar-month-year"
+                        >
+                            Month Year
+                        </div>
+                        <button id="next-month" class="calendar-nav">
+                            &gt;
+                        </button>
+                    </div>
+
+                    <div class="calendar-grid" id="calendar-grid">
+                        <!-- Weekdays and Days will be injected by JS -->
+                    </div>
+
+                    <div class="chip-container" id="chip-container"></div>
+                </div>
+            </div>
+
+            <!-- Output Result -->
+            <div class="result-box">
+                <span class="result-label">Status:</span>
+                <span class="result-value" id="result-display"
+                    >None selected</span
+                >
+            </div>
+        </div>
+
+        <script>
+            // --- DOM Elements ---
+            const tabBtns = document.querySelectorAll(".tab-btn");
+            const views = document.querySelectorAll(".view");
+            const weekInput = document.getElementById("week-input");
+            const resultDisplay = document.getElementById("result-display");
+
+            // Custom Calendar Elements
+            const prevMonthBtn = document.getElementById("prev-month");
+            const nextMonthBtn = document.getElementById("next-month");
+            const monthYearDisplay = document.getElementById(
+                "calendar-month-year",
+            );
+            const calendarGrid = document.getElementById("calendar-grid");
+            const chipContainer = document.getElementById("chip-container");
+
+            // --- State Variables ---
+            let selectedDatesArray = [];
+            let currentDate = new Date(); // Start at today
+            let currentMonth = currentDate.getMonth();
+            let currentYear = currentDate.getFullYear();
+
+            const monthNames = [
+                "January",
+                "February",
+                "March",
+                "April",
+                "May",
+                "June",
+                "July",
+                "August",
+                "September",
+                "October",
+                "November",
+                "December",
+            ];
+            const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+            // --- Tab Switching Logic ---
+            tabBtns.forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    tabBtns.forEach((b) => b.classList.remove("active"));
+                    views.forEach((v) => v.classList.remove("active"));
+
+                    btn.classList.add("active");
+                    const targetView = document.getElementById(
+                        btn.dataset.target,
+                    );
+                    targetView.classList.add("active");
+
+                    if (btn.dataset.target === "week-view") {
+                        handleWeekDisplay(weekInput.value);
+                    } else {
+                        updateMultiDateUI();
+                    }
+                });
+            });
+
+            // --- Week View Logic ---
+            function handleWeekDisplay(value) {
+                if (value) {
+                    const [year, week] = value.split("-W");
+                    resultDisplay.textContent = `Week ${week}, ${year}`;
+                } else {
+                    resultDisplay.textContent = "None selected";
+                }
+            }
+
+            weekInput.addEventListener("change", (e) => {
+                handleWeekDisplay(e.target.value);
+            });
+
+            // --- Custom Calendar Logic ---
+
+            // Format utility: turns JS Date info into YYYY-MM-DD
+            function formatDateString(year, month, day) {
+                const pad = (n) => (n < 10 ? "0" + n : n);
+                return `${year}-${pad(month + 1)}-${pad(day)}`;
+            }
+
+            function renderCalendar() {
+                // Clear current grid
+                calendarGrid.innerHTML = "";
+
+                // Update Header
+                monthYearDisplay.textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+                // Render Weekday Headers
+                weekdays.forEach((day) => {
+                    const dayEl = document.createElement("div");
+                    dayEl.classList.add("weekday");
+                    dayEl.textContent = day;
+                    calendarGrid.appendChild(dayEl);
+                });
+
+                // Get first day of the month and total days
+                const firstDay = new Date(
+                    currentYear,
+                    currentMonth,
+                    1,
+                ).getDay();
+                const daysInMonth = new Date(
+                    currentYear,
+                    currentMonth + 1,
+                    0,
+                ).getDate();
+
+                // Render empty slots for days before the 1st of the month
+                for (let i = 0; i < firstDay; i++) {
+                    const emptyCell = document.createElement("div");
+                    emptyCell.classList.add("day-cell", "empty");
+                    calendarGrid.appendChild(emptyCell);
+                }
+
+                // Render the actual days
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dateString = formatDateString(
+                        currentYear,
+                        currentMonth,
+                        day,
+                    );
+
+                    const dayCell = document.createElement("div");
+                    dayCell.classList.add("day-cell");
+                    dayCell.textContent = day;
+
+                    // Highlight if it's already selected
+                    if (selectedDatesArray.includes(dateString)) {
+                        dayCell.classList.add("selected");
+                    }
+
+                    // Toggle selection on click
+                    dayCell.addEventListener("click", () => {
+                        if (selectedDatesArray.includes(dateString)) {
+                            // Unselect
+                            selectedDatesArray = selectedDatesArray.filter(
+                                (d) => d !== dateString,
+                            );
+                        } else {
+                            // Select
+                            selectedDatesArray.push(dateString);
+                            selectedDatesArray.sort();
+                        }
+
+                        // Re-render the grid to show/hide highlights and update chips
+                        renderCalendar();
+                        updateMultiDateUI();
+                    });
+
+                    calendarGrid.appendChild(dayCell);
+                }
+            }
+
+            // Navigation buttons
+            prevMonthBtn.addEventListener("click", () => {
+                currentMonth--;
+                if (currentMonth < 0) {
+                    currentMonth = 11;
+                    currentYear--;
+                }
+                renderCalendar();
+            });
+
+            nextMonthBtn.addEventListener("click", () => {
+                currentMonth++;
+                if (currentMonth > 11) {
+                    currentMonth = 0;
+                    currentYear++;
+                }
+                renderCalendar();
+            });
+
+            // Update Chips and Status
+            function updateMultiDateUI() {
+                chipContainer.innerHTML = "";
+
+                selectedDatesArray.forEach((dateStr) => {
+                    const chip = document.createElement("div");
+                    chip.className = "date-chip";
+
+                    const dateObj = new Date(dateStr + "T00:00:00");
+                    chip.textContent = dateObj.toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                    });
+
+                    // Click a chip to unselect it
+                    chip.addEventListener("click", () => {
+                        selectedDatesArray = selectedDatesArray.filter(
+                            (d) => d !== dateStr,
+                        );
+                        renderCalendar(); // Re-render calendar so the blue highlight disappears
+                        updateMultiDateUI();
+                    });
+
+                    chipContainer.appendChild(chip);
+                });
+
+                if (selectedDatesArray.length === 0) {
+                    resultDisplay.textContent = "0 dates selected";
+                } else if (selectedDatesArray.length === 1) {
+                    resultDisplay.textContent = "1 date selected";
+                } else {
+                    resultDisplay.textContent = `${selectedDatesArray.length} dates selected`;
+                }
+            }
+
+            // Initialize the calendar on load
+            renderCalendar();
+        </script>
+    </body>
+</html>
